@@ -371,7 +371,15 @@ async function syncRemotePolicy(deviceRoom = "", schoolId = "", clearOfflineLock
       const parentAllowed = [...new Set(familyPolicy.whitelist.map(normalizeDomain).filter(Boolean))];
       const schoolAllowed = selectedPolicy.mode === "whitelist" ? [...new Set((selectedPolicy.whitelist || []).map(normalizeDomain).filter(Boolean))] : null;
       selectedPolicy.mode = "whitelist";
-      selectedPolicy.whitelist = schoolAllowed ? parentAllowed.filter(domain => schoolAllowed.includes(domain)).slice(0, MAX_DOMAINS) : parentAllowed.slice(0, MAX_DOMAINS);
+      if (schoolAllowed) {
+        const intersection = [];
+        for (const familyDomain of parentAllowed) for (const schoolDomain of schoolAllowed) {
+          if (familyDomain === schoolDomain) intersection.push(familyDomain);
+          else if (familyDomain.endsWith("." + schoolDomain)) intersection.push(familyDomain);
+          else if (schoolDomain.endsWith("." + familyDomain)) intersection.push(schoolDomain);
+        }
+        selectedPolicy.whitelist = [...new Set(intersection)].slice(0, MAX_DOMAINS);
+      } else selectedPolicy.whitelist = parentAllowed.slice(0, MAX_DOMAINS);
       selectedPolicy.source = "family-overlay";
     }
   }
