@@ -87,7 +87,7 @@ service cloud.firestore {
    allow delete: if isGeneral();
   }
   match /settings/{settingId}{
-   allow read: if settingId in ['globalPolicy','groupPolicies']&&signedIn()&&(isAnonymousDeviceClient()||activePanelUser());
+   allow read: if settingId in ['globalPolicy','groupPolicies']&&signedIn()&&(isAnonymousDeviceClient()||(activePanelUser()&&!isFamilyUser()));
    allow create,update: if settingId=='globalPolicy'&&isGeneral()&&request.resource.data.keys().hasOnly(['mode','whitelist','blacklist','updatedAt','updatedBy'])&&request.resource.data.mode in ['free','block_all','whitelist']&&request.resource.data.whitelist is list&&request.resource.data.whitelist.size()<=50&&request.resource.data.blacklist is list&&request.resource.data.blacklist.size()<=50&&request.resource.data.updatedBy==request.auth.uid;
    allow create,update: if settingId=='groupPolicies'&&isGeneral()&&request.resource.data.keys().hasOnly(['groups','updatedAt','updatedBy'])&&request.resource.data.groups is list&&request.resource.data.groups.size()<=500&&request.resource.data.updatedBy==request.auth.uid;
    allow delete: if settingId in ['globalPolicy','groupPolicies']&&isGeneral();
