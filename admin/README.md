@@ -124,7 +124,7 @@ La prioridad es: **política individual del dispositivo → política de clase �
 
 ## Cuentas familiares — versión 4.1.2
 
-El administrador de cada colegio puede crear cuentas familiares desde la pantalla del colegio. Debe indicar correo, contraseña inicial, nombre del alumno y seleccionar los dispositivos vinculados. La familia inicia sesión en el mismo panel y solo ve esos dispositivos, su URL actual comunicada y las últimas URLs disponibles. Puede cambiar la política individual de navegación; la política escolar y las listas negras siguen aplicándose.
+El administrador de cada colegio puede crear cuentas familiares desde la pantalla del colegio. Debe indicar correo, contraseña inicial, nombre del alumno y seleccionar los dispositivos vinculados. La familia inicia sesión en el mismo panel y solo ve esos dispositivos, su URL actual comunicada y las últimas URLs disponibles. Puede añadir restricciones de navegación en el dispositivo (bloqueo total o lista blanca familiar); no puede eliminar ni ampliar las restricciones del colegio. La lista negra escolar sigue teniendo prioridad.
 
 Los vínculos se guardan en `users/{familyUid}/familyDevices/{deviceId}`. El perfil familiar contiene `globalRole: "family"` y `familySchoolId`. El administrador puede revocar el acceso desde el panel, que marca el perfil como inactivo sin borrar el documento ni la cuenta de Firebase Authentication.
 
