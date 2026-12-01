@@ -73,9 +73,10 @@ $("deviceRows").addEventListener("click",async e=>{const b=e.target.closest("but
 let editingPolicyDevice=null;
 function openDevicePolicy(d){
   editingPolicyDevice=d;
-  $("devicePolicyTitle").textContent="Política de "+(d.name||d.id);
-  $("devicePolicyMode").value=["inherit","free","block_all","whitelist"].includes(d.policyMode)?d.policyMode:"inherit";
-  $("devicePolicyWhitelist").value=(d.policyWhitelist||[]).join("\n");
+  $("devicePolicyTitle").textContent=isFamily()?"Controles familiares de "+(d.familyLink?.childName||d.owner||d.name||d.id):"Política de "+(d.name||d.id);
+  $("devicePolicyMode").innerHTML=isFamily()?'<option value="inherit">Respetar política del colegio</option><option value="block_all">Bloqueo total adicional</option><option value="whitelist">Lista blanca familiar (más restrictiva)</option>':'<option value="inherit">Heredar política de la clase/colegio</option><option value="free">Libertad total</option><option value="block_all">Bloqueo total</option><option value="whitelist">Lista blanca</option>';
+  $("devicePolicyMode").value=isFamily()?(["inherit","block_all","whitelist"].includes(d.familyPolicyMode)?d.familyPolicyMode:"inherit"):(["inherit","free","block_all","whitelist"].includes(d.policyMode)?d.policyMode:"inherit");
+  $("devicePolicyWhitelist").value=(isFamily()?(d.familyPolicyWhitelist||[]):(d.policyWhitelist||[])).join("\n");
   $("devicePolicyStatus").textContent="";
   updateDevicePolicyFields();
   $("devicePolicyDialog").showModal();
@@ -97,7 +98,7 @@ $("devicePolicyForm").addEventListener("submit",async e=>{
     if(mode==="whitelist"&&!wl.length)throw Error("Añade al menos un dominio permitido.");
     if(wl.length>50)throw Error("La lista admite un máximo de 50 dominios.");
     const save=$("devicePolicySave");save.disabled=true;save.textContent="Guardando…";
-    await setDoc(doc(db,"devices",editingPolicyDevice.id),{policyMode:mode,policyWhitelist:wl,updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true});
+    if(isFamily()){if(!["inherit","block_all","whitelist"].includes(mode))throw Error("Selecciona un control familiar válido.");await setDoc(doc(db,"devices",editingPolicyDevice.id),{familyPolicyMode:mode,familyPolicyWhitelist:wl,updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true});}else{await setDoc(doc(db,"devices",editingPolicyDevice.id),{policyMode:mode,policyWhitelist:wl,updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true});}
     $("devicePolicyDialog").close();if(isFamily())await loadFamilyDashboard();else await loadDevices();notify("Política individual guardada");editingPolicyDevice=null;
   }catch(err){status.textContent=err.message||"No se pudo guardar la política."}
   finally{$("devicePolicySave").disabled=false;$("devicePolicySave").textContent="Guardar política"}
