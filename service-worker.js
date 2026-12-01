@@ -267,6 +267,19 @@ async function syncRemotePolicy(deviceRoom = "", schoolId = "", clearOfflineLock
       return false;
     }
   }
+  if (schoolId && selectedPolicy?.source === "device") {
+    try {
+      const schoolUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/schools/${encodeURIComponent(schoolId)}/settings/navigationPolicy`;
+      const schoolDoc = await requestJson(schoolUrl, { headers });
+      const blacklist = (schoolDoc.fields?.blacklist?.arrayValue?.values || []).map(x => x.stringValue).filter(Boolean).slice(0, MAX_DOMAINS);
+      selectedPolicy.blacklist = blacklist;
+    } catch (error) {
+      if (!/NOT_FOUND|not found/i.test(String(error.message))) {
+        console.warn("Focus Guard could not refresh the school blacklist for a device policy:", error.message);
+        return false;
+      }
+    }
+  }
   if (schoolId && !selectedPolicy) {
     try {
       const schoolUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/schools/${encodeURIComponent(schoolId)}/settings/navigationPolicy`;
