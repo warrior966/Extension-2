@@ -2,7 +2,7 @@
 
 Extensión para Chrome basada en Manifest V3 y panel web de administración. Permite aplicar políticas de navegación web globales y por aula/grupo, registrar perfiles de Chrome y consultar su estado desde Firebase.
 
-<text>Versión actual de la extensión: **2.0.6**.</text>
+<text>Versión actual de la extensión: **4.1.2**.</text>
 
 ## Componentes
 
