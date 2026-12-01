@@ -325,10 +325,14 @@ async function syncRemotePolicy(deviceRoom = "", schoolId = "", clearOfflineLock
       }
     } catch (error) {
       if (/NOT_FOUND|not found/i.test(String(error.message))) {
-        if (clearOfflineLock) await chrome.storage.local.set({ offlineLock: false });
-        await chrome.storage.local.remove("remotePolicy");
-        await applyRules();
-        return true;
+        if (familyPolicy) {
+          selectedPolicy = { mode: "free", whitelist: [], blacklist: [], source: "default" };
+        } else {
+          if (clearOfflineLock) await chrome.storage.local.set({ offlineLock: false });
+          await chrome.storage.local.remove("remotePolicy");
+          await applyRules();
+          return true;
+        }
       }
       console.warn("Focus Guard could not sync the global navigation policy:", error.message);
       return false;
