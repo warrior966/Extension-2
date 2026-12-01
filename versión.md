@@ -446,3 +446,14 @@ El manifiesto de Chrome se actualiza a **3.0.0**.
 - Se diferencia el estado de sincronización completa del estado en el que la política se ha actualizado pero no el registro del dispositivo.
 
 **Validación pendiente:** no se han realizado pruebas en un Chromebook ni contra Firebase real.
+
+
+## Versión 4.1.2 — cuentas familiares
+
+- Se añaden cuentas familiares creadas por el administrador de cada colegio.
+- Cada familia solo puede consultar los dispositivos vinculados, su URL comunicada y la actividad reciente disponible.
+- Las familias pueden ajustar los controles de navegación de sus dispositivos vinculados mediante la política individual.
+- El administrador del colegio puede revocar el acceso familiar; la cuenta y el documento de usuario se conservan.
+- No se incorpora clasificación web por IA ni política por categorías.
+
+**Pendiente de despliegue y validación:** publicar `firestore.rules`, recargar el panel y probar cuentas de admin y familia con dispositivos de prueba. No se ha probado contra Firebase real ni en Chromebook.

@@ -120,3 +120,12 @@ La prioridad es: **política individual del dispositivo → política de clase �
 - Actualiza la extensión a la versión `3.1.0` para incorporar la lectura de políticas por colegio.
 - Prueba acceso de owner, administrador general, admin, operator y viewer; caducidad; cuentas; asignaciones; altas/bajas de colegios y clases; dispositivos antiguos; políticas y lista negra.
 - No se ha probado esta actualización en Firebase ni en Chromebooks reales. No debe considerarse validada hasta completar esas pruebas.
+
+
+## Cuentas familiares — versión 4.1.2
+
+El administrador de cada colegio puede crear cuentas familiares desde la pantalla del colegio. Debe indicar correo, contraseña inicial, nombre del alumno y seleccionar los dispositivos vinculados. La familia inicia sesión en el mismo panel y solo ve esos dispositivos, su URL actual comunicada y las últimas URLs disponibles. Puede añadir restricciones de navegación en el dispositivo (bloqueo total o lista blanca familiar); no puede eliminar ni ampliar las restricciones del colegio. La lista negra escolar sigue teniendo prioridad.
+
+Los vínculos se guardan en `users/{familyUid}/familyDevices/{deviceId}`. El perfil familiar contiene `globalRole: "family"` y `familySchoolId`. El administrador puede revocar el acceso desde el panel, que marca el perfil como inactivo sin borrar el documento ni la cuenta de Firebase Authentication.
+
+**Importante:** publica las reglas de `firestore.rules` antes de habilitar la función. La creación usa una instancia secundaria de Firebase Authentication; si Auth crea la cuenta pero falla la escritura del perfil o de los vínculos, revisa Authentication y Firestore antes de volver a crearla. Prueba las reglas con cuentas y dispositivos ficticios antes de usar datos reales.

@@ -16,9 +16,13 @@ service cloud.firestore {
   function canReadSchool(sid){return isGeneral()||hasSchoolRole(sid);}
   function canOperateSchool(sid){return isGeneral()||(hasSchoolRole(sid)&&schoolRole(sid) in ['admin','operator']);}
   function canAdminSchool(sid){return isGeneral()||(hasSchoolRole(sid)&&schoolRole(sid)=='admin');}
+  function isFamilyUser(){return activePanelUser()&&globalRole()=='family'&&('familySchoolId' in userData())&&userData().familySchoolId is string;}
+  function familyDevicePath(uid,id){return /databases/$(database)/documents/users/$(uid)/familyDevices/$(id);}
+  function hasFamilyDevice(id){return isFamilyUser()&&exists(familyDevicePath(request.auth.uid,id));}
+  function familyAdminFor(uid){return exists(userPath(uid))&&get(userPath(uid)).data.globalRole=='family'&&('familySchoolId' in get(userPath(uid)).data)&&canAdminSchool(get(userPath(uid)).data.familySchoolId);}
   function isAnonymousDeviceClient(){return signedIn()&&request.auth.token.firebase.sign_in_provider=='anonymous';}
   function isOwnDevice(id){return isAnonymousDeviceClient()&&request.auth.uid==id;}
-  function validDevice(){return request.resource.data.keys().hasOnly(['name','room','owner','platform','status','updatedAt','lastSeen','currentUrl','recentUrls','updatedBy','profileLocked','policyMode','policyWhitelist','schoolId','classId'])&&request.resource.data.name is string&&request.resource.data.name.size()>0&&request.resource.data.name.size()<=80&&request.resource.data.room is string&&request.resource.data.room.size()>0&&request.resource.data.room.size()<=80&&request.resource.data.owner is string&&request.resource.data.owner.size()<=80&&request.resource.data.platform in ['Windows','ChromeOS','macOS','Linux','Otro']&&request.resource.data.status in ['Pendiente','Activo','Mantenimiento','Retirado']&&request.resource.data.updatedBy==request.auth.uid&&(!('profileLocked' in request.resource.data)||request.resource.data.profileLocked is bool)&&(!('policyMode' in request.resource.data)||request.resource.data.policyMode in ['inherit','free','block_all','whitelist'])&&(!('policyWhitelist' in request.resource.data)||(request.resource.data.policyWhitelist is list&&request.resource.data.policyWhitelist.size()<=50))&&(!('schoolId' in request.resource.data)||request.resource.data.schoolId is string)&&(!('classId' in request.resource.data)||request.resource.data.classId is string);}
+  function validDevice(){return request.resource.data.keys().hasOnly(['name','room','owner','platform','status','updatedAt','lastSeen','currentUrl','recentUrls','updatedBy','profileLocked','policyMode','policyWhitelist','familyPolicyMode','familyPolicyWhitelist','schoolId','classId'])&&request.resource.data.name is string&&request.resource.data.name.size()>0&&request.resource.data.name.size()<=80&&request.resource.data.room is string&&request.resource.data.room.size()>0&&request.resource.data.room.size()<=80&&request.resource.data.owner is string&&request.resource.data.owner.size()<=80&&request.resource.data.platform in ['Windows','ChromeOS','macOS','Linux','Otro']&&request.resource.data.status in ['Pendiente','Activo','Mantenimiento','Retirado']&&request.resource.data.updatedBy==request.auth.uid&&(!('profileLocked' in request.resource.data)||request.resource.data.profileLocked is bool)&&(!('policyMode' in request.resource.data)||request.resource.data.policyMode in ['inherit','free','block_all','whitelist'])&&(!('policyWhitelist' in request.resource.data)||(request.resource.data.policyWhitelist is list&&request.resource.data.policyWhitelist.size()<=50))&&(!('schoolId' in request.resource.data)||request.resource.data.schoolId is string)&&(!('classId' in request.resource.data)||request.resource.data.classId is string);}
   function validDeviceSchoolAssignment(){
    return (!('schoolId' in request.resource.data)&&!('classId' in request.resource.data))||
     (('schoolId' in request.resource.data)&&('classId' in request.resource.data)&&
@@ -27,10 +31,18 @@ service cloud.firestore {
   }
   function validChromeDevice(){return validDevice()&&request.resource.data.platform=='ChromeOS'&&request.resource.data.lastSeen is timestamp&&request.resource.data.currentUrl is string&&request.resource.data.currentUrl.size()<=2048&&request.resource.data.updatedAt is timestamp&&(!('recentUrls' in request.resource.data)||(request.resource.data.recentUrls is list&&request.resource.data.recentUrls.size()<=30));}
   match /users/{uid}{
-   allow read: if activePanelUser()&&(request.auth.uid==uid||isGeneral());
+   allow read: if activePanelUser()&&(request.auth.uid==uid||isGeneral()||(('familySchoolId' in resource.data)&&canAdminSchool(resource.data.familySchoolId)));
    allow create: if isGeneral()&&request.resource.data.keys().hasOnly(['email','globalRole','role','expiresAt','active','createdAt','createdBy','updatedAt','updatedBy'])&&request.resource.data.email is string&&(!('globalRole' in request.resource.data)||(isOwner()&&request.resource.data.globalRole=='general_admin'))&&(!('role' in request.resource.data)||request.resource.data.role in ['admin','operator','viewer'])&&(!('expiresAt' in request.resource.data)||request.resource.data.expiresAt==null||request.resource.data.expiresAt is timestamp);
+   allow create: if ('familySchoolId' in request.resource.data)&&canAdminSchool(request.resource.data.familySchoolId)&&request.resource.data.globalRole=='family'&&request.resource.data.keys().hasOnly(['email','globalRole','familySchoolId','active','expiresAt','createdAt','createdBy','updatedAt','updatedBy'])&&request.resource.data.email is string&&request.resource.data.active==true&&request.resource.data.createdBy==request.auth.uid&&request.resource.data.updatedBy==request.auth.uid;
    allow update: if isGeneral()&&(!('globalRole' in resource.data)||resource.data.globalRole!='owner')&&(!('role' in resource.data)||resource.data.role!='owner')&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email','globalRole','expiresAt','active','updatedAt','updatedBy'])&&(!('globalRole' in request.resource.data)||(isOwner()&&request.resource.data.globalRole=='general_admin'))&&(!('expiresAt' in request.resource.data)||request.resource.data.expiresAt==null||request.resource.data.expiresAt is timestamp);
+   allow update: if familyAdminFor(uid)&&request.resource.data.globalRole=='family'&&request.resource.data.familySchoolId==resource.data.familySchoolId&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','updatedAt','updatedBy'])&&request.resource.data.updatedBy==request.auth.uid;
    allow delete: if false;
+   match /familyDevices/{deviceId}{
+    function familySchool(){return get(userPath(uid)).data.familySchoolId;}
+    allow read: if activePanelUser()&&(request.auth.uid==uid||familyAdminFor(uid));
+    allow create,update: if familyAdminFor(uid)&&request.resource.data.keys().hasOnly(['schoolId','deviceId','childName','createdAt','createdBy'])&&request.resource.data.schoolId==familySchool()&&request.resource.data.deviceId==deviceId&&request.resource.data.childName is string&&exists(/databases/$(database)/documents/devices/$(deviceId))&&get(/databases/$(database)/documents/devices/$(deviceId)).data.schoolId==familySchool()&&request.resource.data.createdBy==request.auth.uid;
+    allow delete: if familyAdminFor(uid);
+   }
    match /schoolRoles/{schoolId}{
     allow read: if activePanelUser()&&(request.auth.uid==uid||isGeneral());
     allow create,update: if isGeneral()&&!isTargetOwner(uid)&&exists(/databases/$(database)/documents/schools/$(schoolId))&&request.resource.data.keys().hasOnly(['role','schoolId','updatedAt','updatedBy'])&&request.resource.data.role in ['admin','operator','viewer']&&request.resource.data.schoolId==schoolId&&request.resource.data.updatedBy==request.auth.uid;
@@ -38,7 +50,7 @@ service cloud.firestore {
    }
   }
   match /schools/{schoolId}{
-   allow read: if canReadSchool(schoolId)||isAnonymousDeviceClient();
+   allow read: if canReadSchool(schoolId)||isAnonymousDeviceClient()||(isFamilyUser()&&userData().familySchoolId==schoolId);
    allow create: if isGeneral()&&request.resource.data.keys().hasOnly(['name','location','updatedAt','updatedBy'])&&request.resource.data.name is string&&request.resource.data.name.size()>0&&request.resource.data.name.size()<=100&&request.resource.data.updatedBy==request.auth.uid;
    allow update: if isGeneral()&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','location','updatedAt','updatedBy'])&&request.resource.data.name is string&&request.resource.data.name.size()>0&&request.resource.data.name.size()<=100&&request.resource.data.updatedBy==request.auth.uid;
    allow delete: if isGeneral();
@@ -62,9 +74,10 @@ service cloud.firestore {
    }
   }
   match /devices/{id}{
-   allow read: if isGeneral()||(activePanelUser()&&('schoolId' in resource.data)&&canReadSchool(resource.data.schoolId))||isOwnDevice(id);
+   allow read: if isGeneral()||(activePanelUser()&&('schoolId' in resource.data)&&canReadSchool(resource.data.schoolId))||isOwnDevice(id)||hasFamilyDevice(id);
    allow create: if (('schoolId' in request.resource.data)&&canOperateSchool(request.resource.data.schoolId)&&validDevice())||(isOwnDevice(id)&&validChromeDevice()&&request.resource.data.status=='Pendiente'&&request.resource.data.profileLocked is bool&&validDeviceSchoolAssignment()&&!('policyMode' in request.resource.data)&&!('policyWhitelist' in request.resource.data));
    allow update: if (isGeneral()&&validDevice())||(('schoolId' in resource.data)&&canOperateSchool(resource.data.schoolId)&&validDevice())||(isOwnDevice(id)&&validChromeDevice()&&request.resource.data.status==resource.data.status&&request.resource.data.profileLocked is bool&&validDeviceSchoolAssignment()&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','room','owner','platform','status','updatedAt','lastSeen','currentUrl','recentUrls','updatedBy','profileLocked','schoolId','classId'])&&(resource.data.profileLocked!=true||(request.resource.data.name==resource.data.name&&request.resource.data.room==resource.data.room&&request.resource.data.owner==resource.data.owner&&request.resource.data.schoolId==resource.data.schoolId&&request.resource.data.classId==resource.data.classId)));
+   allow update: if hasFamilyDevice(id)&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['familyPolicyMode','familyPolicyWhitelist','updatedAt','updatedBy'])&&request.resource.data.updatedBy==request.auth.uid&&request.resource.data.familyPolicyMode in ['inherit','block_all','whitelist']&&request.resource.data.familyPolicyWhitelist is list&&request.resource.data.familyPolicyWhitelist.size()<=50;
    allow delete: if isGeneral()||(('schoolId' in resource.data)&&canAdminSchool(resource.data.schoolId));
   }
   match /policies/{id}{
@@ -74,7 +87,7 @@ service cloud.firestore {
    allow delete: if isGeneral();
   }
   match /settings/{settingId}{
-   allow read: if settingId in ['globalPolicy','groupPolicies']&&signedIn()&&(isAnonymousDeviceClient()||activePanelUser());
+   allow read: if settingId in ['globalPolicy','groupPolicies']&&signedIn()&&(isAnonymousDeviceClient()||(activePanelUser()&&!isFamilyUser()));
    allow create,update: if settingId=='globalPolicy'&&isGeneral()&&request.resource.data.keys().hasOnly(['mode','whitelist','blacklist','updatedAt','updatedBy'])&&request.resource.data.mode in ['free','block_all','whitelist']&&request.resource.data.whitelist is list&&request.resource.data.whitelist.size()<=50&&request.resource.data.blacklist is list&&request.resource.data.blacklist.size()<=50&&request.resource.data.updatedBy==request.auth.uid;
    allow create,update: if settingId=='groupPolicies'&&isGeneral()&&request.resource.data.keys().hasOnly(['groups','updatedAt','updatedBy'])&&request.resource.data.groups is list&&request.resource.data.groups.size()<=500&&request.resource.data.updatedBy==request.auth.uid;
    allow delete: if settingId in ['globalPolicy','groupPolicies']&&isGeneral();
