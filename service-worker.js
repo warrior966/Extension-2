@@ -250,12 +250,17 @@ async function syncRemotePolicy(deviceRoom = "", schoolId = "", clearOfflineLock
   const headers = { "Authorization": `Bearer ${session.idToken}` };
   let selectedPolicy = null;
   let deviceClassId = "";
+  let familyPolicy = null;
   try {
     const deviceUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/devices/${session.uid}`;
     const deviceDoc = await requestJson(deviceUrl, { headers });
     const fields = deviceDoc.fields || {};
     schoolId = fields.schoolId?.stringValue || schoolId;
     deviceClassId = fields.classId?.stringValue || "";
+    const familyMode = fields.familyPolicyMode?.stringValue || "inherit";
+    if (["block_all", "whitelist"].includes(familyMode)) {
+      familyPolicy = { mode: familyMode, whitelist: (fields.familyPolicyWhitelist?.arrayValue?.values || []).map(item => item.stringValue).filter(Boolean).slice(0, MAX_DOMAINS) };
+    }
     const mode = fields.policyMode?.stringValue || "inherit";
     if (["free", "block_all", "whitelist"].includes(mode)) {
       const whitelist = (fields.policyWhitelist?.arrayValue?.values || []).map(item => item.stringValue).filter(Boolean).slice(0, MAX_DOMAINS);
@@ -265,19 +270,6 @@ async function syncRemotePolicy(deviceRoom = "", schoolId = "", clearOfflineLock
     if (!/NOT_FOUND|not found/i.test(String(error.message))) {
       console.warn("Focus Guard could not sync device-specific policy:", error.message);
       return false;
-    }
-  }
-  if (schoolId && selectedPolicy?.source === "device") {
-    try {
-      const schoolUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/schools/${encodeURIComponent(schoolId)}/settings/navigationPolicy`;
-      const schoolDoc = await requestJson(schoolUrl, { headers });
-      const blacklist = (schoolDoc.fields?.blacklist?.arrayValue?.values || []).map(x => x.stringValue).filter(Boolean).slice(0, MAX_DOMAINS);
-      selectedPolicy.blacklist = blacklist;
-    } catch (error) {
-      if (!/NOT_FOUND|not found/i.test(String(error.message))) {
-        console.warn("Focus Guard could not refresh the school blacklist for a device policy:", error.message);
-        return false;
-      }
     }
   }
   if (schoolId && !selectedPolicy) {
@@ -368,6 +360,19 @@ async function syncRemotePolicy(deviceRoom = "", schoolId = "", clearOfflineLock
         console.warn("Focus Guard could not sync the global blacklist:", error.message);
         return false;
       }
+    }
+  }
+  if (selectedPolicy && familyPolicy) {
+    if (familyPolicy.mode === "block_all") {
+      selectedPolicy.mode = "block_all";
+      selectedPolicy.whitelist = [];
+      selectedPolicy.source = "family-overlay";
+    } else if (familyPolicy.mode === "whitelist" && selectedPolicy.mode !== "block_all") {
+      const parentAllowed = [...new Set(familyPolicy.whitelist.map(normalizeDomain).filter(Boolean))];
+      const schoolAllowed = selectedPolicy.mode === "whitelist" ? [...new Set((selectedPolicy.whitelist || []).map(normalizeDomain).filter(Boolean))] : null;
+      selectedPolicy.mode = "whitelist";
+      selectedPolicy.whitelist = schoolAllowed ? parentAllowed.filter(domain => schoolAllowed.includes(domain)).slice(0, MAX_DOMAINS) : parentAllowed.slice(0, MAX_DOMAINS);
+      selectedPolicy.source = "family-overlay";
     }
   }
   if (selectedPolicy) {
